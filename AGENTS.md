@@ -3,30 +3,39 @@
 ## Stack
 - Expo SDK `~58.1`, React Native `0.88.0`, React `19.3.0`, TypeScript en todo el código (`.tsx`/`.ts`)
 - Entry: `index.js` registers `App` via `registerRootComponent` (Expo root)
-- Main UI: `App.tsx` (map app con bottom navigation: tabs Mapa/Rutas)
-- Native maps: `react-native-maps@1.29.11` (MapView, Polyline, Circle, MapMarker); parcheado con `pnpm patch` para exponer `./app.plugin.js` en `exports` y usar los types de `dist/` (ver `patches/`)
-- Location: `expo-location` with foreground permission; watches position continuously
+- Main UI: `App.tsx` (app Lumi de bienestar/finanzas/diario/calendario; la app de mapa anterior está en el historial de git)
+- Navegación: React Navigation con `@react-navigation/native-stack` y `@bottom-tabs/react-navigation` sobre `react-native-bottom-tabs` para conservar la barra nativa y SF Symbols en iOS.
+- Liquid Glass nativo: `expo-glass-effect` (`GlassView`, `GlassContainer`, `isLiquidGlassAvailable`, `isGlassEffectAPIAvailable`); gradientes con `expo-linear-gradient`; anillos/indicadores con `react-native-svg`
+- Native maps: `react-native-maps@1.29.11` (ya no se usa en UI; parche con `pnpm patch` sigue en `patches/`)
+- Location: `expo-location` (no se usa en la UI de Lumi)
 
 ## Scripts (package.json)
-- `pnpm start` → `expo start` (dev server)
+- `pnpm start [archivo]` → `expo start` (por defecto `.env`)
 - `pnpm android` → `expo run:android`
-- `pnpm ios` → `expo run:ios`
+- `pnpm ios [archivo]` → `npx expo run:ios --device` (por defecto `.env`)
+- `pnpm test` → `jest --runInBand`
 - `pnpm web` → `expo start --web`
 - Package manager: pnpm (`.npmrc` con `node-linker=hoisted`, requerido por Expo/RN con pnpm)
 
 ## Data & Architecture
-- Routes loaded from `src/utils/json/rutas.json` (GeoJSON FeatureCollection, ~4928 lines). All routes start `active: true`.
-- `src/utils/normalize.js::geoJsonToPolyline()` maps GeoJSON to `{ id, name, coordinates:[{latitude,longitude}], color, active }` (expects `feature.properties.title`, `feature.properties.stroke`).
-- Route filtering in `App.js`: case-insensitive, diacritics-stripped (`normalizeText`), all space-split words must match route name.
-- Components: `src/components/{Button,Checkbox,Modal,TextField}.js`; colors in `src/utils/colors.js`.
+- Design system Lumi en `src/lumi/`:
+  - `theme.ts` — colores pastel/principal, gradientes, radios, tipografías, `colors.surfaceSolid` (fallback sólido)
+  - components: `LumiBackground` (fondo degradado), `GlassSurface` (base nativa), `GlassCard`, `ScreenHeader`, `GradientButton`, `Parts` (IconBadge, StatTile, ListItem, Chip, LinearProgress), `ProgressRing`
+  - `GlassSurface` verifica `isGlassEffectAPIAvailable() && isLiquidGlassAvailable()` antes de usar la API nativa (evita crash en betas iOS 26)
+- Pantallas maquetadas a partir de los mockups de Lumi (Mi día, Finanzas ×4, Bienestar ×2, Diario ×2, Calendario); secciones internas por pantalla en TabView nativa embebida
+
+## Liquid Glass (REGLA, no negociable)
+- **NUNCA imitar liquid glass.** Nada de rgba translúcido, bordes fake, sombras simulando vidrio ni píldoras pseudo-glass.
+- Siempre buscar el componente nativo: `GlassView`/`GlassContainer` de `expo-glass-effect` para superficies/controles; `TabView` nativa para navegación (bottom u horizontales) con liquid glass del sistema.
+- Controles táctiles usan `isInteractive` para la respuesta nativa del sistema.
+- Solo usar vidrio en la capa de interfaz/controles (guía de Apple *Adopting Liquid Glass*); contenido encima, nunca vidrio sobre vidrio; sin `opacity < 1` sobre glass views.
+- Plataformas sin Liquid Glass (Android, iOS < 26): superficie sólida simple (`colors.surfaceSolid`), sin simulaciones.
 
 ## Permissions & Config
-- iOS permissions declared in `app.json` (`NSLocationWhenInUseUsageDescription`, `NSLocationAlwaysAndWhenInUseUsageDescription`). Spanish strings.
+- iOS permissions declared in `app.json` (location; aún del periodo de la app de mapa, eliminar si no se usa)
 - `app.json`: `newArchEnabled: true`, portrait, light UI, bundle id `com.sarah.example-app`.
 - `prettier.config.js`: `tabWidth: 4`, `semi: false`, `singleQuote: true`, `trailingComma: "es5"`.
 
 ## Runtime behavior (gotchas)
-- Location watch: `Location.watchPositionAsync` with `accuracy: High`, `timeInterval: 2000`, `distanceInterval: 5`. `heading` and `accuracy` stored; accuracy circle and rotated user marker rendered. Subscription cleaned up on unmount.
-- Map auto-centers to user location via `mapRef.current?.animateToRegion(...)` on updates.
-- If `activeRoutes.length === 0` shows a loading indicator (routes load synchronously from JSON at module scope via `geoJsonToPolyline(routes)`).
-- Filter modal lists routes; "Marcar todos"/"Desmarcar todos" toggle all.
+- Nunca compilar la app ni generar builds o bundles. La usuaria siempre compila manualmente. Para verificar cambios, usar Jest y `tsc --noEmit`.
+- `tsc --noEmit` debe quedar limpio antes de entregar cambios.

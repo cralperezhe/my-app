@@ -1,32 +1,50 @@
 {
-  "name": "my-app",
-  "version": "1.0.0",
-  "main": "index.js",
-  "packageManager": "pnpm@12.15.0",
-  "scripts": {
-    "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
-    "web": "expo start --web"
-  },
-  "dependencies": {
-    "@expo/vector-icons": "^15.0.3",
-    "@types/react": "~19.3.0",
-    "expo": "~58.0.20",
-    "expo-checkbox": "~58.0.2",
-    "expo-glass-effect": "~58.0.5",
-    "expo-location": "~58.0.19",
-    "expo-status-bar": "~58.0.4",
-    "react": "19.3.0",
-    "react-native": "0.88.0",
-    "react-native-bottom-tabs": "^1.5.0",
-    "react-native-maps": "1.29.11",
-    "react-native-safe-area-context": "~5.10.1",
-    "react-native-vector-icons": "^10.3.0",
-    "typescript": "~6.0.3"
-  },
-  "private": true,
-  "devDependencies": {
-    "@types/react-native-vector-icons": "^6.4.18"
-  }
+    "name": "my-app",
+    "version": "1.0.0",
+    "main": "index.js",
+    "packageManager": "pnpm@12.15.0",
+    "scripts": {
+        "start": "node scripts/expo-env.mts start",
+        "ios": "node scripts/expo-env.mts run:ios",
+        "ios:production": "node scripts/expo-env.mts run:ios --configuration release",
+        "test": "jest --runInBand",
+        "test:coverage": "jest --runInBand --coverage",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@bottom-tabs/react-navigation": "1.5.0",
+        "@expo/vector-icons": "^15.0.3",
+        "@react-navigation/native": "^7.5.4",
+        "@react-navigation/native-stack": "^7.21.3",
+        "@types/react": "~19.3.0",
+        "expo": "~58.0.20",
+        "expo-checkbox": "~58.0.2",
+        "expo-crypto": "~58.0.9",
+        "expo-dev-client": "~58.0.23",
+        "expo-glass-effect": "~58.0.5",
+        "expo-linear-gradient": "~58.0.3",
+        "expo-local-authentication": "~58.0.3",
+        "expo-location": "~58.0.19",
+        "expo-secure-store": "~58.0.4",
+        "expo-status-bar": "~58.0.4",
+        "react": "19.3.0",
+        "react-native": "0.88.0",
+        "react-native-bottom-tabs": "^1.5.0",
+        "react-native-maps": "1.29.11",
+        "react-native-safe-area-context": "~5.10.1",
+        "react-native-screens": "~4.30.1",
+        "react-native-sfsymbols": "^1.2.2",
+        "react-native-svg": "15.16.0",
+        "react-native-vector-icons": "^10.3.0",
+        "typescript": "~6.0.3"
+    },
+    "private": true,
+    "devDependencies": {
+        "@testing-library/react-native": "^14.1.1",
+        "@types/jest": "^30.0.0",
+        "@types/node": "^24.19.5",
+        "@types/react-native-vector-icons": "^6.4.18",
+        "jest": "^30.5.2",
+        "jest-expo": "^58.0.17"
+    }
 }
