@@ -31,7 +31,12 @@ const pending = (title: string) =>
     )
 
 const showLegal = (kind: 'terms' | 'privacy') =>
-    pending(kind === 'terms' ? 'Términos de uso' : 'Aviso de privacidad')
+    kind === 'terms'
+        ? pending('Términos de uso')
+        : Alert.alert(
+              'Aviso de privacidad',
+              'Lumi usa el servidor para gestionar tu cuenta y validar tu sesión. El plan, las tarjetas y los movimientos se guardan en este dispositivo y se sincronizan con tu cuenta en el servidor de Lumi. Los ajustes de bloqueo y avisos son locales. Face ID se verifica en el iPhone. Los avisos locales no muestran importes. Al exportar, el archivo incluye información financiera y datos de tu perfil. Compártelo solo con quien elijas.'
+          )
 
 export default function RootNavigator() {
     const lock = useSessionLock()

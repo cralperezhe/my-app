@@ -1,3 +1,4 @@
+import type { SyncControl } from './useFinanceSync'
 import { useRef, useState } from 'react'
 import {
     Alert,
@@ -26,6 +27,7 @@ export type AccountActions = {
     onPrivacy: () => void
 }
 type Props = AccountActions & {
+    sync?: SyncControl
     prefs: Preferences
     update: (change: Partial<Preferences>) => Promise<void>
 }
@@ -45,6 +47,7 @@ export default function SettingsScreen({
     onDeleted,
     onPrivacy,
     prefs,
+    sync,
     update,
 }: Props) {
     const { user, token } = session
@@ -71,10 +74,10 @@ export default function SettingsScreen({
     function save(change: Partial<Preferences>) {
         void run(async () => {
             await update(change)
-            if (change.payment || change.cutoff)
+            if ((change.payment || change.cutoff) && !prefs.cards)
                 Alert.alert(
                     'Preferencia guardada',
-                    'Los avisos aún no están disponibles. Necesitan fechas de tarjetas registradas.'
+                    'Configura las fechas en Tarjetas para empezar a recibir avisos.'
                 )
         })
     }
@@ -228,6 +231,17 @@ export default function SettingsScreen({
                         onChange={(cutoff) => save({ cutoff })}
                     />
                 </SettingsGroup>
+                <Text
+                    style={{
+                        color: c.muted,
+                        fontSize: 13,
+                        marginTop: 8,
+                        paddingHorizontal: 6,
+                    }}
+                >
+                    Los avisos locales llegan a las 9 a. m. según las fechas de
+                    Tarjetas. Se renuevan por 12 meses al abrir Lumi.
+                </Text>
                 <SettingsGroup title="PREFERENCIAS">
                     <SettingsRow
                         first
@@ -240,7 +254,26 @@ export default function SettingsScreen({
                                 'Moneda',
                                 ['MXN', 'USD', 'EUR'],
                                 String,
-                                (currency) => save({ currency })
+                                (currency) => {
+                                    if (currency === prefs.currency) return
+                                    if (!prefs.plan && !prefs.cards)
+                                        return save({ currency })
+                                    Alert.alert(
+                                        '¿Cambiar la moneda?',
+                                        'Los montos conservarán su valor numérico. Lumi no aplica un tipo de cambio.',
+                                        [
+                                            {
+                                                text: 'Cancelar',
+                                                style: 'cancel',
+                                            },
+                                            {
+                                                text: 'Cambiar',
+                                                onPress: () =>
+                                                    save({ currency }),
+                                            },
+                                        ]
+                                    )
+                                }
                             )
                         }
                     />
@@ -256,6 +289,18 @@ export default function SettingsScreen({
                         }
                     />
                 </SettingsGroup>
+                {sync && (
+                    <SettingsGroup title="SINCRONIZACIÓN">
+                        <SettingsRow
+                            first
+                            icon="refresh-cw"
+                            title="Sincronizar ahora"
+                            value={sync.status}
+                            disabled={busy || sync.busy}
+                            onPress={sync.run}
+                        />
+                    </SettingsGroup>
+                )}
                 <SettingsGroup title="DATOS Y CUENTA">
                     <SettingsRow
                         first
@@ -295,9 +340,13 @@ export default function SettingsScreen({
                         disabled={busy}
                         onPress={signOut}
                         style={{ minHeight: 52 }}
-                        textColor={c.error}
+                        textColor={c.primary}
                         icon={
-                            <Feather name="log-out" size={18} color={c.error} />
+                            <Feather
+                                name="log-out"
+                                size={18}
+                                color={c.primary}
+                            />
                         }
                     />
                 </View>
@@ -323,7 +372,7 @@ const s = StyleSheet.create({
         backgroundColor: c.surface,
         borderRadius: 24,
         borderWidth: 1,
-        borderColor: '#ECEBF2',
+        borderColor: c.line,
     },
     avatar: {
         minWidth: 52,

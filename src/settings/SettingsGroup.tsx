@@ -106,7 +106,7 @@ const s = StyleSheet.create({
     },
     card: {
         backgroundColor: c.surface,
-        borderColor: '#ECEBF2',
+        borderColor: c.line,
         borderWidth: 1,
         borderRadius: 24,
         overflow: 'hidden',

@@ -1,3 +1,5 @@
+import type { Cards } from '../cards/ledger'
+import type { Plan } from '../expenses/plan'
 import * as SecureStore from 'expo-secure-store'
 import { digestStringAsync, CryptoDigestAlgorithm } from 'expo-crypto'
 
@@ -9,7 +11,11 @@ export const defaults = {
     currency: 'MXN',
     split: 15,
 }
-export type Preferences = typeof defaults
+export type Preferences = typeof defaults & {
+    plan?: Plan
+    cards?: Cards
+    sync?: { version: number; pending: boolean }
+}
 
 async function key(id: string) {
     return (

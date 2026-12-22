@@ -1,3 +1,4 @@
+import {syncReminders} from '../cards/reminders'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, AppState, Platform } from 'react-native'
 import { type AuthSession, revokeSession, validateSession } from './authService'
@@ -79,6 +80,7 @@ export function useSessionLock() {
             generation.current++
             setAccess({ status: 'guest' })
             setError('')
+            void syncReminders()
             const deleted = writeSessionToken(null)
             const revoked =
                 expired || deletedAccount

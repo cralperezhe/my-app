@@ -1,18 +1,14 @@
-import { useState, useEffect } from 'react'
-import {
-    ActivityIndicator,
-    Platform,
-    Pressable,
-    Text,
-    View,
-    Alert,
-} from 'react-native'
+import { useFinanceSync } from '../settings/useFinanceSync'
+import { localChange } from '../settings/financeSync'
+import { useState, useEffect, useRef } from 'react'
+import { ActivityIndicator, Platform, Alert } from 'react-native'
 import { createNativeBottomTabNavigator } from '@bottom-tabs/react-navigation'
-import AuthLayout from '../auth/components/AuthLayout'
-import AuthIcon from '../auth/components/AuthIcon'
+import CardsScreen from '../cards/CardsScreen'
+import { banks } from '../cards/ledger'
+import { syncReminders } from '../cards/reminders'
 import { authColors as c } from '../auth/theme'
-import Gastos from '../lumi/screens/finanzas/Gastos'
-import Deudas from '../lumi/screens/finanzas/Deudas'
+import ExpensesScreen from '../expenses/ExpensesScreen'
+
 import SettingsScreen, { type AccountActions } from '../settings/SettingsScreen'
 import {
     loadPreferences,
@@ -36,62 +32,6 @@ type Props = AccountActions & {
     onTabFocus: (tab: keyof MainTabs) => void
 }
 
-function FinanceScreen({
-    cards,
-    hidden,
-    currency,
-}: {
-    cards?: boolean
-    hidden: boolean
-    currency: string
-}) {
-    const [revealed, setRevealed] = useState(false)
-    const mask = hidden && !revealed
-    return (
-        <AuthLayout>
-            <View
-                style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 10,
-                    marginBottom: 16,
-                }}
-            >
-                <Text
-                    accessibilityRole="header"
-                    style={{
-                        flex: 1,
-                        fontSize: 34,
-                        fontWeight: '700',
-                        letterSpacing: -0.9,
-                        color: c.ink,
-                    }}
-                >
-                    {cards ? 'Tarjetas' : 'Gastos'}
-                </Text>
-                <Text style={{ color: c.muted }}>{currency}</Text>
-                {hidden ? (
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                            mask ? 'Mostrar montos' : 'Ocultar montos'
-                        }
-                        style={{ padding: 12 }}
-                        onPress={() => setRevealed(!revealed)}
-                    >
-                        <AuthIcon
-                            name={mask ? 'eye' : 'eye-off'}
-                            color={c.primary}
-                        />
-                    </Pressable>
-                ) : null}
-            </View>
-            <View style={{ paddingBottom: 110 }}>
-                {cards ? <Deudas hidden={mask} /> : <Gastos hidden={mask} />}
-            </View>
-        </AuthLayout>
-    )
-}
 export default function LumiTabs({
     initialTab,
     onTabFocus,
@@ -99,11 +39,35 @@ export default function LumiTabs({
 }: Props) {
     const id = account.session.user.id
     const [prefs, setPrefs] = useState<Preferences | null>(null)
+    const current = useRef<Preferences | null>(null)
+    const writes = useRef(Promise.resolve())
+    const [editing, setEditing] = useState(false)
+    const sync = useFinanceSync(
+        account.session.token,
+        editing ? null : prefs,
+        (expected, next) => {
+            const write = writes.current.then(async () => {
+                if (current.current !== expected)
+                    throw new Error('El plan cambió.')
+                await savePreferences(id, next)
+                if (current.current !== expected) return
+                current.current = next
+                setPrefs(next)
+                if (expected.cards !== next.cards) void syncReminders(next)
+            })
+            writes.current = write.catch(() => {})
+            return write
+        }
+    )
     useEffect(() => {
         let mounted = true
         loadPreferences(id)
             .then((value) => {
-                if (mounted) setPrefs(value)
+                if (mounted) {
+                    current.current = value
+                    setPrefs(value)
+                    if (value.cards) void syncReminders(value)
+                }
             })
             .catch(() => {
                 if (mounted)
@@ -115,19 +79,49 @@ export default function LumiTabs({
             })
         return () => {
             mounted = false
+            current.current = null
         }
     }, [id])
     if (!prefs)
         return <ActivityIndicator style={{ flex: 1 }} color={c.primary} />
-    async function update(change: Partial<Preferences>) {
-        if (!prefs) return
-        const next = { ...prefs, ...change }
-        try {
-            await savePreferences(id, next)
-        } catch {
-            throw new Error('No se pudo guardar el ajuste en este dispositivo.')
-        }
-        setPrefs(next)
+    function update(change: Partial<Preferences>) {
+        // Combinar con el último guardado aun si se cambia de pestaña durante una escritura.
+        const write = writes.current.then(async () => {
+            const previous = current.current
+            if (!previous) throw new Error('No se pudieron leer los ajustes.')
+            if (
+                (change.plan && prefs?.plan !== previous.plan) ||
+                (change.cards && prefs?.cards !== previous.cards)
+            )
+                throw new Error('Cambios recientes. Abre el editor de nuevo.')
+            const next = localChange(previous, change)
+            try {
+                await savePreferences(id, next)
+            } catch {
+                throw new Error(
+                    'No se pudo guardar el ajuste en este dispositivo.'
+                )
+            }
+            if (!current.current) return
+            current.current = next
+            setPrefs(next)
+            if (
+                change.payment !== undefined ||
+                change.cutoff !== undefined ||
+                change.days !== undefined ||
+                (change.cards &&
+                    banks.some(
+                        (bank) =>
+                            previous.cards?.[bank]?.payment !==
+                                next.cards?.[bank]?.payment ||
+                            previous.cards?.[bank]?.cutoff !==
+                                next.cards?.[bank]?.cutoff
+                    ))
+            )
+                void syncReminders(next, true)
+        })
+        writes.current = write.catch(() => {})
+        return write
     }
     return (
         <Tabs.Navigator
@@ -147,20 +141,21 @@ export default function LumiTabs({
         >
             <Tabs.Screen name="gastos" options={{ title: 'Gastos' }}>
                 {() => (
-                    <FinanceScreen
+                    <ExpensesScreen
+                        onEditing={setEditing}
                         key={String(prefs.hidden)}
-                        hidden={prefs.hidden}
-                        currency={prefs.currency}
+                        prefs={prefs}
+                        save={(plan) => update({ plan })}
                     />
                 )}
             </Tabs.Screen>
             <Tabs.Screen name="tarjetas" options={{ title: 'Tarjetas' }}>
                 {() => (
-                    <FinanceScreen
+                    <CardsScreen
+                        onEditing={setEditing}
                         key={String(prefs.hidden)}
-                        cards
-                        hidden={prefs.hidden}
-                        currency={prefs.currency}
+                        prefs={prefs}
+                        save={(cards) => update({ cards })}
                     />
                 )}
             </Tabs.Screen>
@@ -169,6 +164,7 @@ export default function LumiTabs({
                     <SettingsScreen
                         {...account}
                         prefs={prefs}
+                        sync={sync}
                         update={update}
                     />
                 )}
