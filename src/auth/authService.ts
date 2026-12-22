@@ -5,7 +5,8 @@ import {
     unlockRecoveryKey,
 } from './recoveryKey'
 import type { LoginValues, RegistrationValues } from './validation'
-type Action = 'login' | 'register' | 'recover' | 'me' | 'logout'
+type Action =
+    'apple' | 'google' | 'login' | 'register' | 'recover' | 'me' | 'logout'
 export type AuthSession = {
     token: string
     user: { id: string; email: string; name?: string }
@@ -25,7 +26,11 @@ export function registerAccount(
 }
 
 function failureMessage(status: number, operation: Action, reason?: string) {
+    if ((operation === 'apple' || operation === 'google') && status === 409)
+        return 'Ese correo ya tiene cuenta. Usa tu método original de acceso.'
     const action = {
+        apple: 'iniciar sesión con Apple',
+        google: 'iniciar sesión con Google',
         register: 'crear tu cuenta',
         login: 'iniciar sesión',
         recover: 'cambiar tu contraseña',
@@ -130,6 +135,35 @@ async function request(
     }
 }
 
+function validateSessionResponse(result: any, registering: boolean) {
+    if (
+        typeof result?.token !== 'string' ||
+        !result.token ||
+        typeof result?.user?.id !== 'string' ||
+        !result.user.id ||
+        typeof result?.user?.email !== 'string' ||
+        !result.user.email
+    )
+        throw new Error(
+            registering
+                ? 'El servidor no confirmó la sesión. Intenta iniciar sesión con tu correo antes de volver a registrarte.'
+                : 'No pudimos verificar tu sesión. Inténtalo de nuevo.'
+        )
+}
+
+export async function exchangeIdentity(
+    provider: 'apple' | 'google',
+    payload: { identityToken: string; name?: string; nonce?: string }
+): Promise<AuthSession> {
+    const result = await request(
+        serverUrl(process.env.EXPO_PUBLIC_API_URL, provider),
+        provider,
+        payload
+    )
+    validateSessionResponse(result, false)
+    return { token: result.token, user: result.user }
+}
+
 async function requestSession(
     action: 'login' | 'register',
     values: LoginValues | RegistrationValues,
@@ -146,19 +180,7 @@ async function requestSession(
             : {}),
         ...(enableRecovery ? { enableRecovery: true } : {}),
     })
-    if (
-        typeof result?.token !== 'string' ||
-        !result.token ||
-        typeof result?.user?.id !== 'string' ||
-        !result.user.id ||
-        typeof result?.user?.email !== 'string' ||
-        !result.user.email
-    )
-        throw new Error(
-            registering
-                ? 'El servidor no confirmó la sesión. Intenta iniciar sesión con tu correo antes de volver a registrarte.'
-                : 'No pudimos verificar tu sesión. Inténtalo de nuevo.'
-        )
+    validateSessionResponse(result, registering)
     if (
         enableRecovery &&
         typeof result.recoveryKey === 'string' &&

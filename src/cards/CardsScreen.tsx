@@ -1,3 +1,4 @@
+import { useToday } from '../utils/useToday'
 import { useState } from 'react'
 import { Alert, Pressable, Text, View, useWindowDimensions } from 'react-native'
 import { Feather } from '@expo/vector-icons'
@@ -57,7 +58,7 @@ export default function CardsScreen({ prefs, save, onEditing }: Props) {
     const { total, rows } = breakdown(hidden ? [] : (card?.entries ?? []))
     const { fontScale, width } = useWindowDimensions()
     const stacked = fontScale > 1.16 || width < 370
-    const now = new Date()
+    const now = useToday()
     function update(next: Card) {
         return save({ ...cards, [bank]: next })
     }

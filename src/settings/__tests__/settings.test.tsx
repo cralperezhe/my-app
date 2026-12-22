@@ -130,3 +130,18 @@ it('separates stored preferences by account', async () => {
     expect((await loadPreferences('abc')).hidden).toBe(true)
     expect((await loadPreferences('other')).hidden).toBe(false)
 })
+
+it('loads the same local account with or without a trailing slash', async () => {
+    const cache = new Map<string, string>()
+    jest.mocked(SecureStore.setItemAsync).mockImplementation(
+        async (key, data) => {
+            cache.set(key, data)
+        }
+    )
+    jest.mocked(SecureStore.getItemAsync).mockImplementation(
+        async (key) => cache.get(key) ?? null
+    )
+    await savePreferences('abc', { ...defaults, hidden: true })
+    process.env.EXPO_PUBLIC_API_URL = 'https://example.com/'
+    expect((await loadPreferences('abc')).hidden).toBe(true)
+})

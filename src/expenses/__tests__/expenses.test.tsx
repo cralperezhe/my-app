@@ -2,8 +2,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Alert } from 'react-native'
 import ExpensesScreen from '../ExpensesScreen'
 import { defaults } from '../../settings/preferences'
-import { initialPlan, period, totals } from '../plan'
+import { period, totals } from '../plan'
 
+const initialPlan = {
+    income: 1200000,
+    amounts: [430000, 260000, 120000, 240000, 100000],
+}
 jest.mock('@expo/vector-icons', () => ({ Feather: () => null }))
 afterEach(() => {
     jest.restoreAllMocks()
@@ -28,7 +32,12 @@ it('shows the current pay period including leap day', () => {
 it('requires confirmation for an overrun and saves exact cents', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     const save = jest.fn()
-    await render(<ExpensesScreen prefs={defaults} save={save} />)
+    await render(
+        <ExpensesScreen
+            prefs={{ ...defaults, plan: initialPlan }}
+            save={save}
+        />
+    )
     await press('Editar plan')
     const field = screen.getByLabelText('Sueldo quincenal')
     await fireEvent.changeText(field, '100.999')
@@ -133,4 +142,19 @@ it('conceals personal subsection names when amounts are hidden', async () => {
     )
     expect(screen.queryByText('Mercado')).toBeNull()
     expect(screen.queryByLabelText(/Mercado/)).toBeNull()
+})
+
+it('never saves sample income or expenses for a new user', async () => {
+    const save = jest.fn()
+    await render(<ExpensesScreen prefs={defaults} save={save} />)
+    await press('Editar plan')
+    await fireEvent.changeText(
+        screen.getByLabelText('Sueldo quincenal'),
+        '12000'
+    )
+    await press('Guardar')
+    expect(save).toHaveBeenCalledWith({
+        income: 1200000,
+        amounts: [0, 0, 0, 0, 0],
+    })
 })

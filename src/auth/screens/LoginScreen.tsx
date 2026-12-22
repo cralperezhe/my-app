@@ -1,3 +1,7 @@
+import { useState, useRef } from 'react'
+import { usePreventRemove } from '@react-navigation/native'
+import { Platform } from 'react-native'
+import { googleEnabled, socialLogin } from '../social'
 import { Keyboard, StyleSheet, Text, View } from 'react-native'
 import {
     AccountForm,
@@ -21,7 +25,7 @@ export default function LoginScreen({
     initialEmail?: string
     onRegister: () => void
     onRecover: (email: string) => void
-    onSocial: (provider: 'Apple' | 'Google') => void
+    onSocial?: (provider: 'Apple' | 'Google') => void
     onAuthenticated: (session: AuthSession) => void
     authenticate?: typeof signIn
 }) {
@@ -32,7 +36,34 @@ export default function LoginScreen({
             authenticate({ email, password }),
         onAuthenticated,
     })
-    const { loading } = form
+    const [social, setSocial] = useState(false)
+    const [failure, setFailure] = useState('')
+    const busy = useRef(false)
+    usePreventRemove(social, () => {})
+    const loading = form.loading || social
+    const apple = Platform.OS === 'ios'
+    const google = googleEnabled || !!onSocial
+    async function connect(provider: 'Apple' | 'Google') {
+        if (loading || busy.current) return
+        if (onSocial) return onSocial(provider)
+        busy.current = true
+        Keyboard.dismiss()
+        setFailure('')
+        setSocial(true)
+        try {
+            const session = await socialLogin(provider)
+            if (session) onAuthenticated(session)
+        } catch (error) {
+            setFailure(
+                error instanceof Error
+                    ? error.message
+                    : 'No se pudo iniciar sesión.'
+            )
+        } finally {
+            busy.current = false
+            setSocial(false)
+        }
+    }
     return (
         <AuthLayout>
             <AccountForm form={form} />
@@ -47,53 +78,65 @@ export default function LoginScreen({
                     ¿Olvidaste tu contraseña?
                 </TextAction>
             </View>
-            <FormError message={form.failure} />
+            <FormError message={failure || form.failure} />
             <AuthButton
                 label="Iniciar sesión"
-                onPress={form.submit}
+                onPress={() => {
+                    setFailure('')
+                    form.submit()
+                }}
                 loadingLabel="Iniciando sesión…"
-                loading={loading}
+                loading={form.loading}
+                disabled={social}
                 style={s.submit}
             />
-            <View style={s.divider}>
-                <View style={s.line} />
-                <Text style={s.dividerText}>o continúa con</Text>
-                <View style={s.line} />
-            </View>
-            <View style={s.social}>
-                <AuthButton
-                    label="Apple"
-                    variant="apple"
-                    disabled={loading}
-                    onPress={() => onSocial('Apple')}
-                    style={s.socialButton}
-                    icon={
-                        <Svg
-                            width={19}
-                            height={22}
-                            viewBox="0 0 24 24"
-                            accessible={false}
-                        >
-                            <Path
-                                fill="white"
-                                d="M17.1 12.5c0-2 1.6-3 1.7-3.1-1-1.5-2.6-1.7-3.2-1.7-1.4-.2-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 2.9 2.2 1.2 0 1.6-.7 3.1-.7 1.4 0 1.8.7 3.1.7s2.1-1.1 2.8-2.2c.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.7-1-2.7-4.1ZM14.8 6.2c.7-.9 1.2-2.1 1.1-3.2-1.1 0-2.5.8-3.2 1.6-.7.8-1.3 2-1.2 3.1 1.2.1 2.5-.6 3.3-1.5Z"
+            {(apple || google) && (
+                <>
+                    <View style={s.divider}>
+                        <View style={s.line} />
+                        <Text style={s.dividerText}>o continúa con</Text>
+                        <View style={s.line} />
+                    </View>
+                    <View style={s.social}>
+                        {apple && (
+                            <AuthButton
+                                label="Apple"
+                                variant="apple"
+                                disabled={loading}
+                                onPress={() => connect('Apple')}
+                                style={s.socialButton}
+                                icon={
+                                    <Svg
+                                        width={19}
+                                        height={22}
+                                        viewBox="0 0 24 24"
+                                        accessible={false}
+                                    >
+                                        <Path
+                                            fill="white"
+                                            d="M17.1 12.5c0-2 1.6-3 1.7-3.1-1-1.5-2.6-1.7-3.2-1.7-1.4-.2-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 2.9 2.2 1.2 0 1.6-.7 3.1-.7 1.4 0 1.8.7 3.1.7s2.1-1.1 2.8-2.2c.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.7-1-2.7-4.1ZM14.8 6.2c.7-.9 1.2-2.1 1.1-3.2-1.1 0-2.5.8-3.2 1.6-.7.8-1.3 2-1.2 3.1 1.2.1 2.5-.6 3.3-1.5Z"
+                                        />
+                                    </Svg>
+                                }
                             />
-                        </Svg>
-                    }
-                />
-                <AuthButton
-                    label="Google"
-                    variant="secondary"
-                    disabled={loading}
-                    onPress={() => onSocial('Google')}
-                    style={s.socialButton}
-                    icon={
-                        <Text accessible={false} style={s.google}>
-                            G
-                        </Text>
-                    }
-                />
-            </View>
+                        )}
+                        {google && (
+                            <AuthButton
+                                label="Google"
+                                variant="secondary"
+                                disabled={loading}
+                                onPress={() => connect('Google')}
+                                style={s.socialButton}
+                                icon={
+                                    <Text accessible={false} style={s.google}>
+                                        G
+                                    </Text>
+                                }
+                            />
+                        )}
+                    </View>
+                </>
+            )}
             <View style={s.footer}>
                 <Text style={s.footerText}>¿Aún no tienes cuenta? </Text>
                 <TextAction onPress={onRegister} disabled={loading}>

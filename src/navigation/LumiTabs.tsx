@@ -28,11 +28,13 @@ const symbols = {
     ajustes: 'slider.horizontal.3',
 } as const
 type Props = AccountActions & {
+    expired: () => void
     initialTab: keyof MainTabs
     onTabFocus: (tab: keyof MainTabs) => void
 }
 
 export default function LumiTabs({
+    expired,
     initialTab,
     onTabFocus,
     ...account
@@ -45,6 +47,7 @@ export default function LumiTabs({
     const sync = useFinanceSync(
         account.session.token,
         editing ? null : prefs,
+        expired,
         (expected, next) => {
             const write = writes.current.then(async () => {
                 if (current.current !== expected)
@@ -53,7 +56,8 @@ export default function LumiTabs({
                 if (current.current !== expected) return
                 current.current = next
                 setPrefs(next)
-                if (expected.cards !== next.cards) void syncReminders(next)
+                if (expected.cards !== next.cards)
+                    void syncReminders(next, !expected.cards && !!next.cards)
             })
             writes.current = write.catch(() => {})
             return write
@@ -66,7 +70,7 @@ export default function LumiTabs({
                 if (mounted) {
                     current.current = value
                     setPrefs(value)
-                    if (value.cards) void syncReminders(value)
+                    void syncReminders(value)
                 }
             })
             .catch(() => {

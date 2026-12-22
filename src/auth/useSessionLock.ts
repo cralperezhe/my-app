@@ -1,4 +1,4 @@
-import {syncReminders} from '../cards/reminders'
+import { syncReminders } from '../cards/reminders'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, AppState, Platform } from 'react-native'
 import { type AuthSession, revokeSession, validateSession } from './authService'
@@ -178,5 +178,6 @@ export function useSessionLock() {
         checking,
         error,
         signOut: () => endSession(false),
+        expired: () => endSession(true),
     }
 }

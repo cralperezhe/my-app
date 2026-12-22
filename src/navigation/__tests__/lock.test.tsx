@@ -233,7 +233,7 @@ it('requires confirmation to disable the device lock and signs out from Settings
 it('hides amounts across both financial tabs until the user reveals them', async () => {
     prompt.mockResolvedValueOnce({ success: true })
     const ref = await setup()
-    expect(screen.getByText('$12,000.00')).toBeVisible()
+    expect(screen.getAllByText('$0.00').length).toBeGreaterThan(0)
     await act(async () => ref.navigate('Main', { screen: 'ajustes' }))
     await fireEvent.press(
         screen.getByRole('switch', { name: 'Ocultar montos al abrir' })
@@ -246,5 +246,5 @@ it('hides amounts across both financial tabs until the user reveals them', async
     await act(async () => ref.navigate('Main', { screen: 'gastos' }))
     expect(screen.queryAllByText(/\$[0-9]/)).toHaveLength(0)
     await press('Mostrar montos')
-    expect(screen.getByText('$12,000.00')).toBeVisible()
+    expect(screen.getAllByText('$0.00').length).toBeGreaterThan(0)
 })

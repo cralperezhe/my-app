@@ -23,16 +23,12 @@ export type RootRoutes = {
 
 const Stack = createNativeStackNavigator<RootRoutes>()
 
-const pending = (title: string) =>
-    Alert.alert(
-        title,
-        'Esta función estará disponible en una próxima actualización.',
-        [{ text: 'Entendido' }]
-    )
-
 const showLegal = (kind: 'terms' | 'privacy') =>
     kind === 'terms'
-        ? pending('Términos de uso')
+        ? Alert.alert(
+              'Términos de uso',
+              'Lumi sirve para organizar un presupuesto personal. Tú registras los saldos, los movimientos y las fechas. La app no consulta al banco ni realiza pagos. Verifica las fechas y los importes en tu estado de cuenta. Los avisos dependen de los permisos del dispositivo. Puedes exportar tus datos o eliminar tu cuenta en Ajustes.'
+          )
         : Alert.alert(
               'Aviso de privacidad',
               'Lumi usa el servidor para gestionar tu cuenta y validar tu sesión. El plan, las tarjetas y los movimientos se guardan en este dispositivo y se sincronizan con tu cuenta en el servidor de Lumi. Los ajustes de bloqueo y avisos son locales. Face ID se verifica en el iPhone. Los avisos locales no muestran importes. Al exportar, el archivo incluye información financiera y datos de tu perfil. Compártelo solo con quien elijas.'
@@ -80,6 +76,7 @@ export default function RootNavigator() {
                 <Stack.Screen name="Main" options={{ animation: 'none' }}>
                     {() => (
                         <LumiTabs
+                            expired={lock.expired}
                             initialTab={lastTab.current}
                             session={lock.session!}
                             faceID={lock.faceID}
@@ -119,9 +116,6 @@ export default function RootNavigator() {
                                     navigation.navigate('RecoverAccess', {
                                         email,
                                     })
-                                }
-                                onSocial={(provider) =>
-                                    pending('Continuar con ' + provider)
                                 }
                                 onAuthenticated={startSession}
                             />

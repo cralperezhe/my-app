@@ -1,5 +1,6 @@
+import { useToday } from '../utils/useToday'
 import GlassSurface from '../lumi/components/GlassSurface'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
     Pressable,
     StyleSheet,
@@ -103,18 +104,7 @@ export default function ExpensesScreen({ prefs, save, onEditing }: Props) {
     const plan: Plan = prefs.plan ?? initialPlan
     const [revealed, setRevealed] = useState(false)
     const [editing, setEditing] = useState<number | null>(null)
-    const [today, setToday] = useState(() => new Date())
-    useEffect(() => {
-        const timer = setTimeout(
-            () => setToday(new Date()),
-            new Date(
-                today.getFullYear(),
-                today.getMonth(),
-                today.getDate() + 1
-            ).getTime() - today.getTime()
-        )
-        return () => clearTimeout(timer)
-    }, [today])
+    const today = useToday()
     const format = useMemo(
         () => moneyFormatter(prefs.currency),
         [prefs.currency]
@@ -141,7 +131,6 @@ export default function ExpensesScreen({ prefs, save, onEditing }: Props) {
                         accessibilityLabel={
                             masked ? 'Mostrar montos' : 'Ocultar montos'
                         }
-
                         onPress={() => setRevealed(!revealed)}
                     >
                         <GlassSurface interactive style={s.eye}>
@@ -155,8 +144,8 @@ export default function ExpensesScreen({ prefs, save, onEditing }: Props) {
             </View>
             <Text style={s.period}>{period(today, prefs.split)}</Text>
             {!prefs.plan && (
-                <Text style={s.example}>
-                    Plan de ejemplo · Edita los montos para personalizarlo.
+                <Text style={s.guide}>
+                    Toca Editar plan para ingresar tu sueldo y repartirlo.
                 </Text>
             )}
             <Summary plan={plan} format={show} masked={masked} />
@@ -179,15 +168,13 @@ export default function ExpensesScreen({ prefs, save, onEditing }: Props) {
                 </Pressable>
             </View>
             <View style={[s.card, s.list]}>
-                {sections.map(({ name, detail: example, color }, i) => {
+                {sections.map(({ name, color }, i) => {
                     const items = plan.subsections?.[i]
                     const detail = masked
                         ? ''
                         : items?.length
                           ? items.map((item) => item.name).join(' · ')
-                          : prefs.plan
-                            ? 'Sin subsecciones'
-                            : example
+                          : 'Sin subsecciones'
                     return (
                         <Pressable
                             key={name}
@@ -238,7 +225,6 @@ export default function ExpensesScreen({ prefs, save, onEditing }: Props) {
             {editing !== null && (
                 <PlanEditor
                     plan={plan}
-                    example={!prefs.plan}
                     index={editing}
                     currency={prefs.currency}
                     save={save}
@@ -252,7 +238,7 @@ export default function ExpensesScreen({ prefs, save, onEditing }: Props) {
     )
 }
 const s = StyleSheet.create({
-    example: { color: c.label, fontSize: 15, marginBottom: 10 },
+    guide: { color: c.label, fontSize: 15, marginBottom: 10 },
     heading: {
         flexDirection: 'row',
         alignItems: 'center',

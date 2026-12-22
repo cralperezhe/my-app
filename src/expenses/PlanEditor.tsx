@@ -15,7 +15,6 @@ import {
 } from './plan'
 
 type Props = {
-    example: boolean
     plan: Plan
     index: number
     currency: string
@@ -24,7 +23,6 @@ type Props = {
 }
 
 export default function PlanEditor({
-    example,
     plan,
     index,
     currency,
@@ -135,12 +133,6 @@ export default function PlanEditor({
                 <Text style={s.help}>
                     Montos en {currency}. Este plan se repite cada quincena.
                 </Text>
-                {example && (
-                    <Text style={s.help}>
-                        Al guardar se conservarán los montos de ejemplo que no
-                        edites.
-                    </Text>
-                )}
                 {labels.map((label, i) =>
                     index >= 0 && i !== index + 1 ? null : (
                         <View key={label} style={s.field}>

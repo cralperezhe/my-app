@@ -168,3 +168,38 @@ if (process.env.LUMI_TEST_ORIGIN)
             (await synchronize(token, localChange(device, { split: 14 }))).kind
         ).toBe('conflict')
     })
+it('does not push an obsolete snapshot after the editor was opened', async () => {
+    const send = jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(reply([]))
+    await expect(synchronize('token', local, () => false)).rejects.toThrow(
+        'Cambio sustituido'
+    )
+    expect(send).toHaveBeenCalledTimes(1)
+})
+it('recognizes the same snapshot despite a different field order', async () => {
+    const data = {
+        ...record.data,
+        plan: { amounts: local.plan.amounts, income: local.plan.income },
+    }
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        reply([{ ...record, data }])
+    )
+    expect(await synchronize('token', local)).toEqual({
+        kind: 'saved',
+        version: 2,
+    })
+})
+
+it.each([
+    { cards: { BBVA: { limit: 100 } } },
+    { plan: { income: 1, amounts: [0] } },
+    { plan: { ...initialPlan, subsections: { 0: [null] } } },
+])('keeps invalid downloads out of local storage', async (invalid) => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        reply([{ ...record, data: { ...record.data, ...invalid } }])
+    )
+    await expect(synchronize('token', defaults)).rejects.toThrow(
+        'Respuesta inválida'
+    )
+})

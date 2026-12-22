@@ -4,6 +4,7 @@ import {
     pending,
     restored,
     SyncFailure,
+    SessionExpired,
     synchronize,
     type Remote,
 } from './financeSync'
@@ -17,6 +18,7 @@ type Commit = (expected: Preferences, next: Preferences) => Promise<void>
 export function useFinanceSync(
     token: string,
     prefs: Preferences | null,
+    onExpired: () => void,
     commit: Commit
 ): SyncControl {
     const [status, setStatus] = useState('Pendiente')
@@ -34,7 +36,7 @@ export function useFinanceSync(
             setBusy(true)
             setStatus('Sincronizando…')
             try {
-                const result = await synchronize(token, local)
+                const result = await synchronize(token, local, () => active)
                 if (!active) return
                 if (result.kind === 'conflict') {
                     if (!conflict.current)
@@ -66,6 +68,10 @@ export function useFinanceSync(
             } catch (error) {
                 if (!active) return
                 last.current = null
+                if (error instanceof SessionExpired) {
+                    onExpired()
+                    return
+                }
                 setStatus(
                     error instanceof SyncFailure
                         ? error.message

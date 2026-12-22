@@ -1,19 +1,18 @@
 export const sections = [
-    { name: 'Vivienda', detail: 'Renta · Luz · Internet', color: '#5B3FD6' },
-    { name: 'Comida', detail: 'Despensa · Restaurantes', color: '#E88756' },
+    { name: 'Vivienda', color: '#5B3FD6' },
+    { name: 'Comida', color: '#E88756' },
     {
         name: 'Transporte',
-        detail: 'Gasolina · Estacionamiento',
         color: '#287BED',
     },
-    { name: 'Tarjetas', detail: 'BBVA · Nu', color: '#13A58D' },
-    { name: 'Ahorro', detail: 'Fondo de emergencia', color: '#DD527C' },
+    { name: 'Tarjetas', color: '#13A58D' },
+    { name: 'Ahorro', color: '#DD527C' },
 ] as const
 
 // Importes en centavos. El plan se repite en cada quincena.
 export const initialPlan = {
-    income: 1200000,
-    amounts: [430000, 260000, 120000, 240000, 100000],
+    income: 0,
+    amounts: sections.map(() => 0),
 }
 export type Subsection = { name: string; amount: number }
 export type Plan = typeof initialPlan & {
